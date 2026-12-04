@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlyVTuber · Overlay</title>
+<style>
+/* Fonte de navegador do OBS: 1920×1080, fundo transparente.
+   Parâmetros: ?mapa=0 (sem cérebro) · ?fila=0 (sem fila) · ?lado=direita · ?escala=1.2 */
+:root{--ink:#eef2f8;--mut:#a7b0c2;--acc:#5cd2ff;--warm:#ffbf57;--card:rgba(9,12,18,.80);--line:rgba(255,255,255,.10)}
+html,body{margin:0;background:transparent;overflow:hidden;color:var(--ink);font:600 22px/1.3 "Segoe UI",system-ui,sans-serif}
+#root{position:fixed;inset:0;transform-origin:0 100%}
+.dock{position:absolute;left:40px;bottom:40px;display:flex;gap:18px;align-items:flex-end}
+body.right .dock{left:auto;right:40px;flex-direction:row-reverse}
+body.right #root{transform-origin:100% 100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.brain{width:520px;padding:14px 16px 10px}
+.brain canvas{display:block;width:488px;height:270px}
+.brain .t{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--mut);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.badge{font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);text-transform:none;letter-spacing:0}
+.badge.rec{color:#ffd28a;border-color:rgba(255,191,87,.45)} .badge.live{color:#a8f0c9;border-color:rgba(95,213,154,.45)}
+.feel{width:440px;padding:18px 22px}
+.feel small{display:block;color:var(--mut);font-size:15px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.feel .big{font-size:34px;font-weight:700;margin:2px 0 8px}
+.who{font-size:22px;min-height:30px;transition:opacity .4s}
+.who b{color:var(--acc)}
+.q{margin-top:10px;font-size:16px;color:var(--mut);font-weight:500}
+.q div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);max-width:1100px;padding:16px 28px;font-size:28px;text-align:center;display:none}
+body.right .cap{left:40%}
+.credit{position:absolute;right:28px;top:20px;font-size:13px;color:rgba(255,255,255,.55);font-weight:500}
+.pop{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.96);opacity:.2}100%{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="credit">cérebro: conectoma FlyWire 783 (CC BY 4.0) · simulação LIF</div>
+  <div class="dock">
+    <div class="card brain" id="brainCard">
+      <div class="t"><span>cérebro da mosca</span><span class="badge" id="mode"></span></div>
+      <canvas id="cv" width="976" height="540"></canvas>
+    </div>
+    <div class="card feel">
+      <small>a mosca está</small>
+      <div class="big" id="feel">tranquila</div>
+      <div class="who" id="who"></div>
+      <div class="q" id="queue"></div>
+    </div>
+  </div>
+  <div class="card cap" id="cap"></div>
+</div>
+<script>
+"use strict";
+const P = new URLSearchParams(location.search);
+if (P.get("lado") === "direita") document.body.classList.add("right");
+if (P.get("mapa") === "0") document.getElementById("brainCard").style.display = "none";
+const scale = +(P.get("escala") || 1) * Math.min(innerWidth / 1920, innerHeight / 1080);
+document.getElementById("root").style.transform = `scale(${scale})`;
+const $ = s => document.querySelector(s);
+const cv = $("#cv"), g = cv.getContext("2d");
+let A = null, N = 0, X, Y, R, act, rgb = [], img;
+
+async function j(p) { const r = await fetch(p); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function loadAtlas() {
+  try { A = await j("/api/atlas"); } catch { setTimeout(loadAtlas, 3000); return; }
+  N = A.x.length; X = A.x; Y = A.y; R = A.r; act = new Float32Array(N);
+  rgb = A.regions.map(r => [1, 3, 5].map(i => parseInt(r.color.slice(i, i + 2), 16)));
+  img = g.createImageData(cv.width, cv.height);
+}
+function draw() {
+  requestAnimationFrame(draw);
+  if (!A) return;
+  const w = cv.width, h = cv.height, s = Math.min(w / 1.6, h) * 1.12, cx = w / 2, cy = h / 2 + 10;
+  const buf = new Uint32Array(img.data.buffer); buf.fill(0);
+  const hot = [];
+  for (let i = 0; i < N; i++) {
+    const x = (cx + X[i] * s) | 0, y = (cy + Y[i] * s) | 0;
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const c = rgb[R[i]];
+    buf[y * w + x] = (235 << 24) | ((c[2] * .7 + 25) << 16) | ((c[1] * .7 + 25) << 8) | (c[0] * .7 + 25);
+    if (x + 1 < w) buf[y * w + x + 1] = buf[y * w + x];
+    if (act[i] > 0.05) hot.push(i, x, y);
+  }
+  g.putImageData(img, 0, 0);
+  g.globalCompositeOperation = "lighter";
+  for (let k = 0; k < hot.length; k += 3) {
+    const i = hot[k], a = act[i], c = rgb[R[i]], r = 3 + a * 7;
+    g.fillStyle = `rgba(${c[0] * .5 + 128 | 0},${c[1] * .5 + 128 | 0},${c[2] * .5 + 128 | 0},${Math.min(1, .3 + a)})`;
+    g.fillRect(hot[k + 1] - r / 2, hot[k + 2] - r / 2, r, r);
+    if (a > .45) { g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${.12 * a})`; g.beginPath(); g.arc(hot[k + 1], hot[k + 2], r * 3.2, 0, 6.283); g.fill(); }
+  }
+  g.globalCompositeOperation = "source-over";
+}
+setInterval(() => { if (act) for (let i = 0; i < N; i++) act[i] *= .88; }, 100);
+
+let lastWho = "", whoT = 0;
+async function poll() {
+  try {
+    const s = await j("/api/state");
+    $("#feel").textContent = s.feeling;
+    const m = $("#mode");
+    m.textContent = s.replay ? "reflexo gravado" : s.current ? "cérebro ao vivo" : "repouso";
+    m.className = "badge " + (s.replay ? "rec" : s.current ? "live" : "");
+    if (s.current) {
+      const who = `<b>${s.current.source === "panel" ? "a streamer" : "@" + esc(s.current.user)}</b> ${esc(s.current.label)}`;
+      if (who !== lastWho) { lastWho = who; $("#who").innerHTML = who; $("#who").classList.remove("pop"); void $("#who").offsetWidth; $("#who").classList.add("pop"); }
+      whoT = Date.now();
+    } else if (Date.now() - whoT > 6000) { $("#who").innerHTML = ""; lastWho = ""; }
+    if (P.get("fila") !== "0") {
+      const q = ((s.queue || {}).waiting || []).filter(x => x.status === "queued").slice(0, 3);
+      $("#queue").innerHTML = q.map(x => `<div>próximo: @${esc(x.user)} ${esc(x.label)}</div>`).join("");
+    }
+    $("#cap").style.display = s.caption ? "block" : "none"; $("#cap").textContent = s.caption || "";
+    if (s.sample && act) {
+      const raw = atob(s.sample);
+      if (raw.length === N) for (let i = 0; i < N; i++) { const v = raw.charCodeAt(i) / 255; if (v > act[i]) act[i] = v; }
+    }
+  } catch {}
+  setTimeout(poll, 300);
+}
+const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+loadAtlas(); requestAnimationFrame(draw); poll();
+</script>
+</body>
+</html>

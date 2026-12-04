@@ -1,0 +1,6 @@
+# FlyVTuber — dependências (o FlyVTuber.exe instala sozinho num .venv na primeira vez)
+numpy>=2.0
+scipy>=1.13
+pandas>=2.2
+websockets>=13.0,<16
+pytest>=8.0

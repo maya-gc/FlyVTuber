@@ -1,0 +1,16 @@
+# ambiente
+.venv/
+__pycache__/
+*.pyc
+
+# gerado / baixado (o FlyVTuber.exe recria)
+data/
+logs/
+
+# o que é seu fica em state/ (memória da mosca, perfis, presets, config) — versione se quiser
+state/
+
+# compilação do launcher
+launcher/rsrc_windows_amd64.syso
+launcher/go.sum
+.ruff_cache/

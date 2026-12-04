@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlyVTuber · Painel</title>
+<style>
+:root{
+  --bg:#0a0c11; --panel:#11151d; --panel2:#151a24; --line:#232a37; --line2:#2d3546;
+  --fg:#e7eaf0; --mut:#8b94a7; --dim:#5d6578; --acc:#5cd2ff; --acc2:#9b8cff;
+  --ok:#5fd59a; --warn:#ffbf57; --bad:#ff6d7a; --pos:#5fd59a; --neg:#ff6d7a;
+  --r:14px; --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:10px 18px;background:rgba(10,12,17,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.01em}
+.brand svg{flex:none}
+.brand small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.pill{display:flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;
+  background:var(--panel);font-size:12.5px;color:var(--mut);white-space:nowrap}
+.pill b{color:var(--fg);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)} .dot.bad{background:var(--bad)} .dot.warn{background:var(--warn)}
+.tabs{display:flex;gap:4px;padding:10px 18px 0;max-width:1500px;margin:0 auto}
+.tab{background:none;border:1px solid transparent;border-bottom:none;padding:8px 16px;border-radius:10px 10px 0 0;
+  color:var(--mut);cursor:pointer}
+.tab[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--fg)}
+main{max-width:1500px;margin:0 auto;padding:0 18px 40px}
+.view{display:none} .view.on{display:grid}
+.grid-live{grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding-top:14px}
+.grid-2{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;padding-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;min-width:0}
+.card h2{margin:0 0 10px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:600;
+  display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.hint{color:var(--mut);font-size:12.5px;margin:6px 0 0}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+/* mapa */
+.map{position:relative;padding:0;overflow:hidden}
+.map canvas{display:block;width:100%;height:540px;cursor:grab}
+.map canvas:active{cursor:grabbing}
+.map .ov{position:absolute;left:14px;top:12px;right:14px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.map .ov>*{pointer-events:auto}
+.map .ttl{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.map .ttl span{display:block;text-transform:none;letter-spacing:0;font-weight:400;color:var(--dim);margin-top:2px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden;background:var(--panel2)}
+.seg button{background:none;border:0;padding:5px 10px;cursor:pointer;color:var(--mut);font-size:12.5px}
+.seg button[aria-pressed=true]{background:#202838;color:var(--fg)}
+.legend{position:absolute;left:12px;bottom:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px}
+.lg{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:rgba(17,21,29,.85);
+  border:1px solid var(--line);font-size:12px;cursor:default;color:var(--mut)}
+.lg i{width:9px;height:9px;border-radius:3px;display:block}
+.lg b{font-weight:600;color:var(--fg);font-family:var(--mono);font-size:11.5px;min-width:3.6em;text-align:right}
+.lg.hot{border-color:var(--line2);color:var(--fg)}
+.tip{position:absolute;pointer-events:none;background:#0d1118;border:1px solid var(--line2);border-radius:9px;
+  padding:7px 10px;font-size:12px;max-width:260px;display:none}
+/* agora */
+.now{display:grid;grid-template-columns:1fr;gap:10px}
+.flow{display:flex;align-items:stretch;gap:6px}
+.step{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:8px 10px;min-width:0}
+.step small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+.step b{display:block;font-size:15px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arrow{align-self:center;color:var(--dim)}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:5px 9px;align-items:center;font-size:12.5px}
+.bars .n{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars .v{font-family:var(--mono);font-size:11.5px;color:var(--mut);text-align:right;min-width:4.5em}
+.bar{height:8px;border-radius:5px;background:#1b2130;overflow:hidden;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--acc);transition:width .25s}
+.bar.win i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
+/* estímulos */
+.stims{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sbtn{display:flex;gap:10px;align-items:center;text-align:left;background:var(--panel2);border:1px solid var(--line);
+  border-radius:11px;padding:9px 10px;cursor:pointer;transition:border-color .15s,transform .05s}
+.sbtn:hover{border-color:var(--acc)} .sbtn:active{transform:scale(.98)}
+.sbtn .ic{font-size:20px;line-height:1}
+.sbtn b{display:block;font-size:13px} .sbtn small{display:block;color:var(--mut);font-size:11.5px}
+.sbtn.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.field{display:grid;grid-template-columns:110px 1fr 54px;gap:8px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--mut)}
+.field output{font-family:var(--mono);color:var(--fg);text-align:right;font-size:12px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=text],select{background:#0d1118;border:1px solid var(--line2);border-radius:9px;padding:7px 10px;min-width:0}
+.btn{background:#1a2130;border:1px solid var(--line2);border-radius:9px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--acc)} .btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:#173149;border-color:#2b5a80} .btn.pos{background:#163626;border-color:#2c6b48}
+.btn.neg{background:#3a1a22;border-color:#7a3443} .btn.ghost{background:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* pipeline */
+.pipe{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.pipe h3{margin:0 0 8px;font-size:12.5px;color:var(--fg);font-weight:600;display:flex;gap:6px;align-items:center}
+.pipe h3 i{font-style:normal;color:var(--mut);font-weight:400}
+canvas.chart{display:block;width:100%;height:150px}
+/* treino */
+.target{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.target button{border:0;background:var(--panel2);padding:8px 14px;cursor:pointer;color:var(--mut)}
+.target button[aria-pressed=true].a{background:#163626;color:#bff3d6}
+.target button[aria-pressed=true].v{background:#3a1a22;color:#ffd0d6}
+.mem{width:100%;border-collapse:collapse;font-size:13px}
+.mem th{text-align:left;color:var(--mut);font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;
+  padding:6px 8px;border-bottom:1px solid var(--line)}
+.mem td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mem tr:last-child td{border-bottom:0}
+.val{position:relative;height:10px;border-radius:6px;background:#1b2130;width:140px}
+.val::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line2)}
+.val i{position:absolute;top:0;bottom:0;border-radius:6px}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--line2);color:var(--mut)}
+.tag.a{color:#a8f0c9;border-color:#2c6b48} .tag.v{color:#ffc2ca;border-color:#7a3443}
+.prog{height:6px;border-radius:4px;background:#1b2130;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));width:0;transition:width .3s}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.kpi div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.kpi b{font-size:18px;font-family:var(--mono)}
+/* personagem */
+.cal{width:100%;border-collapse:collapse}
+.cal td{padding:7px 6px;border-bottom:1px solid var(--line)}
+.cal td:first-child{color:var(--mut);width:120px}
+.cal select{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:4px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;cursor:pointer}
+.chip:hover{border-color:var(--acc)} .chip.used{border-color:#2b5a80;color:#bfe6ff}
+.chip.cloth{opacity:.5;cursor:default}
+#toast{position:fixed;right:18px;bottom:18px;max-width:380px;background:#121925;border:1px solid var(--line2);
+  border-radius:12px;padding:10px 14px;display:none;z-index:9}
+#toast.ok{border-color:#2c6b48} #toast.bad{border-color:#7a3443}
+.empty{color:var(--dim);font-size:13px;padding:10px 0}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.sw:last-of-type{border-bottom:0}
+.sw small{display:block;color:var(--mut);font-size:12px}
+.sw input{appearance:none;width:40px;height:22px;border-radius:999px;background:#232a37;position:relative;cursor:pointer;flex:none;border:1px solid var(--line2)}
+.sw input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#8b94a7;transition:left .15s}
+.sw input:checked{background:#173149;border-color:#2b5a80} .sw input:checked::after{left:20px;background:var(--acc)}
+.qi{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--panel2)}
+.qi b{font-weight:600} .qi .who{color:var(--acc)} .qi .st{margin-left:auto;font-size:11.5px;color:var(--mut)}
+.qi.run{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset} .qi.wait{border-color:#7a5d23}
+.url{display:flex;gap:6px;align-items:center;margin-top:6px}
+.url code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0d1118;border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font-size:12px}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--mut);margin-left:6px}
+.badge.rec{color:#ffd28a;border-color:#7a5d23} .badge.live{color:#a8f0c9;border-color:#2c6b48}
+.caption{margin-top:10px;padding:8px 12px;border-radius:10px;background:#141c2a;border:1px solid #2b5a80;font-size:13.5px;display:none}
+pre.md{white-space:pre-wrap;background:#0d1118;border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:12.5px;max-height:260px;overflow:auto;margin:10px 0 0}
+.btn.demo{background:#2a1f45;border-color:#5b4a9a}
+a.btn{color:var(--fg);text-decoration:none;display:inline-block}
+@media (max-width:1100px){.grid-live,.grid-2{grid-template-columns:1fr}.pipe{grid-template-columns:1fr}.map canvas{height:420px}}
+@media (max-width:700px){.map .legend{display:none}.map .ov{flex-wrap:wrap}.map .ov>div[style]{display:none}.map canvas{height:360px}}
+@media (max-width:560px){.stims{grid-template-columns:1fr}.top{padding:10px 12px}main,.tabs{padding-left:12px;padding-right:12px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="#5cd2ff" stroke-width="1.6">
+      <ellipse cx="16" cy="18" rx="5" ry="7"/><circle cx="16" cy="9" r="3.2"/><path d="M11 15C5 10 3 14 4 18s5 2 7-1M21 15c6-5 8-1 7 3s-5 2-7-1"/></g></svg>
+    <div>Cérebro da mosca → personagem<small>FlyWire 783 · 134 181 neurônios · LIF (Shiu et al. 2024)</small></div>
+  </div>
+  <div class="pills">
+    <span class="pill"><span class="dot" id="dBrain"></span>cérebro <b id="pBrain">…</b></span>
+    <span class="pill"><span class="dot" id="dAv"></span>Warudo <b id="pAv">…</b></span>
+    <span class="pill"><span class="dot" id="dChat"></span>chat <b id="pChat">…</b></span>
+    <span class="pill">mosca <b id="pBeh">…</b></span>
+    <button class="btn demo" id="bDemo" title="Roteiro de ~2 min para gravar vídeo">▶ Demonstração</button>
+  </div>
+</header>
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" aria-selected="true" data-tab="live">Ao vivo</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="stream">Live</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="train">Treino</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="char">Personagem</button>
+</nav>
+<main>
+<!-- =============== AO VIVO =============== -->
+<section class="view on grid-live" id="v-live">
+  <div class="col">
+    <div class="card map">
+      <canvas id="brain" aria-label="Mapa 3D do cérebro da mosca com atividade dos neurônios"></canvas>
+      <div class="ov">
+        <div class="ttl">Atividade dos neurônios<span id="mapInfo">arraste para girar · role para zoom</span></div>
+        <div style="flex:1"></div>
+        <div class="seg" id="viewSeg">
+          <button data-v="front" aria-pressed="true">Frente</button><button data-v="top" aria-pressed="false">Topo</button>
+          <button data-v="side" aria-pressed="false">Lado</button><button data-v="spin" aria-pressed="false">Girar</button>
+        </div>
+        <div class="seg"><button id="labelsBtn" aria-pressed="true">Rótulos</button></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="tip" id="tip"></div>
+    </div>
+    <div class="card">
+      <h2>Caminho do sinal <span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:400">barra cheia = taxa de referência do neurônio</span></h2>
+      <div class="pipe">
+        <div><h3>① Sentidos <i>entrada</i></h3><div class="bars" id="pSense"></div></div>
+        <div><h3>② Corpo cogumelo <i>aprendizado</i></h3><div class="bars" id="pLearn"></div></div>
+        <div><h3>③ Descendentes <i>comando motor</i></h3><div class="bars" id="pMotor"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Linha do tempo <span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:400" id="tlInfo"></span></h2>
+      <canvas class="chart" id="timeline" style="height:170px"></canvas>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Agora <span class="sp"></span><span id="nMode" class="badge"></span></h2>
+      <div id="nNow" class="hint" style="margin:0 0 8px">nenhuma ação — a mosca está em repouso</div>
+      <div class="flow">
+        <div class="step"><small>mosca</small><b id="nBeh">—</b></div><div class="arrow">→</div>
+        <div class="step"><small>emoção</small><b id="nEmo">—</b></div><div class="arrow">→</div>
+        <div class="step"><small>expressão</small><b id="nExpr">—</b></div>
+      </div>
+      <div class="flow" style="margin-top:6px">
+        <div class="step"><small>gesto</small><b id="nGes">—</b></div>
+        <div class="step"><small>asas · energia</small><b id="nWing">—</b></div>
+        <div class="step"><small>valência</small><b id="nVal">—</b></div>
+      </div>
+      <div class="caption" id="nCap"></div>
+      <h2 style="margin-top:14px">Decisão (decoder)</h2>
+      <div class="bars" id="scores"></div>
+    </div>
+    <div class="card">
+      <h2>Estímulos</h2>
+      <div class="stims" id="stims"></div>
+      <div class="field"><span>duração</span><input type="range" id="dur" min="200" max="6000" step="100" value="2000"><output id="durO"></output></div>
+      <div class="field"><span>intensidade</span><input type="range" id="inten" min="0.3" max="2" step="0.1" value="1"><output id="intenO"></output></div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="evLive" value="!pizza" aria-label="evento" style="flex:1">
+        <button class="btn" id="evLiveBtn">Apresentar evento</button>
+      </div>
+      <p class="hint">Eventos (comandos do chat como <code>!pizza</code>) viram um “cheiro” no lobo antenal. Ensine o que significam na aba Treino.</p>
+    </div>
+    <div class="card">
+      <h2>Regiões <span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:400">Hz médio</span></h2>
+      <div class="bars" id="regBars"></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- =============== LIVE =============== -->
+<section class="view grid-2" id="v-stream">
+  <div class="col">
+    <div class="card">
+      <h2>Fila de interações <span class="sp"></span><button class="btn ghost" id="bClear">Limpar fila</button></h2>
+      <div id="qRun"></div>
+      <div id="qWait"><div class="empty">Fila vazia. O que o chat pedir aparece aqui.</div></div>
+      <h2 style="margin-top:14px">Últimas</h2>
+      <div id="qDone" class="hint" style="margin:0"></div>
+    </div>
+    <div class="card">
+      <h2>Controles da live</h2>
+      <label class="sw"><span>Pausar interações<small>o chat não entra na fila</small></span><input type="checkbox" data-live="paused"></label>
+      <label class="sw"><span>Modo seguro<small>sem sustos nem amargo</small></span><input type="checkbox" data-live="safe_mode"></label>
+      <label class="sw"><span>Aprovar tudo do chat<small>cada pedido espera o seu ok</small></span><input type="checkbox" data-live="approve_chat"></label>
+      <label class="sw"><span>Aprovar treinos do chat<small>enquetes que ensinam a mosca</small></span><input type="checkbox" data-live="approve_training"></label>
+      <label class="sw"><span>Reflexos gravados<small>reação em menos de 1 s (é o cérebro real, gravado)</small></span><input type="checkbox" data-live="reflexes"></label>
+      <div class="field"><span>espera por pessoa</span><input type="range" id="cool" min="0" max="120" step="5"><output id="coolO"></output></div>
+      <div class="field"><span>ações por minuto</span><input type="range" id="perMin" min="1" max="60"><output id="perMinO"></output></div>
+      <div class="prog" title="reflexos gravados"><i id="recBar"></i></div>
+      <p class="hint" id="recMsg"></p>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Conectar o chat</h2>
+      <div class="row"><input type="text" id="twCh" placeholder="canal da Twitch (sem #)" style="flex:1"><button class="btn pri" id="bTw">Ler chat</button></div>
+      <p class="hint">Leitura anônima: comandos (<code>!acucar</code>, <code>!limao</code>, <code>!carinho</code>, <code>!susto</code>, qualquer <code>!palavra</code> vira cheiro) e bits viram susto. Pontos do canal, YouTube e Kick: use o Streamer.bot com estes endereços (Fetch URL):</p>
+      <div id="sbUrls"></div>
+      <h2 style="margin-top:16px">Overlay no OBS</h2>
+      <p class="hint" style="margin-top:0">Fonte → Navegador, 1920×1080. Fundo transparente.</p>
+      <div class="url"><code id="ovUrl"></code><button class="btn" data-copy="ovUrl">Copiar</button><a class="btn" id="ovOpen" target="_blank">Abrir</a></div>
+    </div>
+    <div class="card">
+      <h2>Personalidades (presets)</h2>
+      <div class="row"><input type="text" id="psName" placeholder="nome, ex.: mosca gulosa" style="flex:1"><button class="btn" id="bPsSave">Salvar a atual</button></div>
+      <div id="psList" style="margin-top:8px"></div>
+      <p class="hint">Um preset guarda a memória da mosca, o mapa de expressões e as regras do chat.</p>
+    </div>
+    <div class="card">
+      <h2>Resumo da live <span class="sp"></span><button class="btn ghost" id="bSess">Salvar resumo</button></h2>
+      <div class="kpi"><div><small>interações</small><b id="sAct">0</b></div><div><small>aprendeu</small><b id="sLearn">0</b></div><div><small>duração</small><b id="sDur">0 min</b></div></div>
+      <pre class="md" id="sMd"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- =============== TREINO =============== -->
+<section class="view grid-2" id="v-train">
+  <div class="col">
+    <div class="card">
+      <h2>Condicionamento (como numa mosca de verdade)</h2>
+      <div class="row">
+        <input type="text" id="ev" value="!pizza" aria-label="evento" style="flex:1;min-width:160px">
+        <div class="target" id="target">
+          <button class="a" data-t="attracted" aria-pressed="true">😋 Gostar</button>
+          <button class="v" data-t="averse" aria-pressed="false">😖 Evitar</button>
+        </div>
+      </div>
+      <div class="field"><span>ensaios</span><input type="range" id="trials" min="1" max="20" value="5"><output id="trialsO"></output></div>
+      <div class="field"><span>dopamina (Hz)</span><input type="range" id="usHz" min="40" max="300" step="10" value="150"><output id="usHzO"></output></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn pri" id="bTrain">Treinar</button>
+        <button class="btn" id="bExt">Extinguir</button>
+        <button class="btn" id="bProbe">Apresentar</button>
+        <button class="btn neg ghost" id="bForget">Esquecer</button>
+      </div>
+      <div class="prog" id="prog"><i></i></div>
+      <p class="hint" id="jobMsg">Cada ensaio: o evento ativa ~5% das células de Kenyon junto com dopamina (PAM = recompensa, PPL1 = punição). As sinapses KC→MBON da pista enfraquecem; a mosca passa a se aproximar ou evitar.</p>
+    </div>
+    <div class="card">
+      <h2>Curva de aprendizado <span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:400" id="curveInfo"></span></h2>
+      <canvas class="chart" id="curve" style="height:220px"></canvas>
+      <div class="kpi">
+        <div><small>valência</small><b id="kVal">—</b></div>
+        <div><small>MBON evitar</small><b id="kAv">—</b></div>
+        <div><small>MBON aproximar</small><b id="kAp">—</b></div>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Memória da mosca <span class="sp"></span><button class="btn ghost" id="bEval">Avaliar tudo</button></h2>
+      <table class="mem"><thead><tr><th>evento</th><th>ensinado</th><th>valência</th><th>ensaios</th><th></th></tr></thead>
+        <tbody id="memBody"></tbody></table>
+      <div id="evalOut" class="hint"></div>
+    </div>
+    <div class="card">
+      <h2>Como funciona</h2>
+      <p class="hint" style="margin-top:0">Só o corpo cogumelo aprende (sinapses KC→MBON, regra de depressão dopaminérgica). O resto do conectoma é fixo — é a mosca.
+      A mosca aprende <b>valência</b> (gostar ou evitar), não truques arbitrários. <b>Extinguir</b> = apresentar sem recompensa (a memória enfraquece);
+      <b>Esquecer</b> = volta as sinapses da pista ao original. Valência ≥ 0,25 vira comportamento: atraída (feliz + aceno) ou aversão (triste + nega).</p>
+    </div>
+  </div>
+</section>
+
+<!-- =============== PERSONAGEM =============== -->
+<section class="view grid-2" id="v-char">
+  <div class="col">
+    <div class="card">
+      <h2>Emoção → expressão <span class="sp"></span><span id="autoTag" class="tag"></span></h2>
+      <table class="cal"><tbody id="calBody"></tbody></table>
+      <p class="hint">Escolha a expressão do seu personagem para cada emoção da mosca. <b>Ver</b> mostra no Warudo por 3 s.
+      “rosto padrão” = nenhuma expressão (o melhor para neutro). Ao editar, o perfil fica manual e não é sobrescrito.</p>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Personagem</h2>
+      <div class="kv" id="avInfo" style="display:grid;grid-template-columns:140px 1fr;gap:5px 12px;font-size:13px"></div>
+    </div>
+    <div class="card">
+      <h2>Expressões do modelo <span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:400">clique para ver</span></h2>
+      <div class="chips" id="exprChips"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="bNeutral">Rosto padrão</button></div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (t, a = {}, ...kids) => { const e = document.createElement(t); for (const k in a) (k === "class" ? e.className = a[k] : k === "text" ? e.textContent = a[k] : e.setAttribute(k, a[k])); kids.forEach(c => e.append(c)); return e; };
+const fmt = (v, d = 1) => v == null || isNaN(v) ? "—" : Number(v).toFixed(d);
+let toastT;
+function toast(msg, cls = "") { const t = $("#toast"); t.textContent = msg; t.className = cls; t.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = "none", 3800); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status));
+  return j;
+}
+const EMO = { neutral: "Neutro", happy: "Feliz", sad: "Triste", confused: "Confuso", excited: "Animado", thinking: "Pensativo", surprised: "Surpreso", confident: "Confiante" };
+const BEH = { idle: "parada", walk: "andando", turn_l: "virando ←", turn_r: "virando →", escape: "fugindo!", feed: "comendo", reject: "rejeitando",
+  groom: "se limpando", fly: "voando", orient: "orientando", attracted: "atraída", averse: "aversão" };
+const GES = { none: "—", idle_breathing: "respirando", nod: "acena", shake_head: "nega", look_left: "olha ←", look_right: "olha →", shrug: "ombros", celebrate: "comemora", wave: "tchau", point: "aponta" };
+const STIMS = [
+  { name: "sugar", ic: "🍬", t: "Açúcar", s: "GRN doce → come" },
+  { name: "bitter", ic: "🍋", t: "Amargo", s: "inibe a probóscide" },
+  { name: "looming_l", ic: "◀", t: "Ameaça esq.", s: "LC4 → Giant Fiber" },
+  { name: "looming_r", ic: "▶", t: "Ameaça dir.", s: "foge p/ o outro lado" },
+  { name: "touch", ic: "✋", t: "Toque antena", s: "JO-F → se limpa" },
+];
+
+/* ---------- abas ---------- */
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + b.dataset.tab));
+  if (b.dataset.tab === "char") loadAvatar(true);
+  if (b.dataset.tab === "train") loadMemory();
+  if (b.dataset.tab === "stream") { loadPresets(); loadSession(); }
+  try { localStorage.setItem("fv.tab", b.dataset.tab); } catch {}
+  requestAnimationFrame(resizeAll);
+});
+
+/* ---------- sliders ---------- */
+const bindOut = (id, f) => { const i = $("#" + id), o = $("#" + id + "O"); const u = () => o.textContent = f(+i.value); i.oninput = u; u(); };
+bindOut("dur", v => (v / 1000).toFixed(1) + " s");
+bindOut("inten", v => "×" + v.toFixed(1));
+bindOut("trials", v => v);
+bindOut("usHz", v => v);
+
+/* ---------- estímulos ---------- */
+STIMS.forEach(s => {
+  const b = el("button", { class: "sbtn", "data-s": s.name }, el("span", { class: "ic", text: s.ic }), el("span", {}, el("b", { text: s.t }), el("small", { text: s.s })));
+  b.onclick = async () => {
+    try { await api("/api/stimulus", { name: s.name, ms: +$("#dur").value, level: +$("#inten").value }); b.classList.add("on"); }
+    catch (e) { toast("Erro: " + e.message, "bad"); }
+  };
+  $("#stims").append(b);
+});
+$("#evLiveBtn").onclick = () => present($("#evLive").value);
+async function present(ev) {
+  try { await api("/api/event", { name: ev, ms: Math.max(2500, +$("#dur").value) }); toast("Evento apresentado: " + ev, "ok"); }
+  catch (e) { toast("Erro: " + e.message, "bad"); }
+}
+
+/* =================== MAPA 3D =================== */
+const cv = $("#brain"), ctx = cv.getContext("2d");
+let atlas = null, N = 0, X, Y, Z, R, act, regRGB = [], hoverReg = -1, showLabels = true;
+let yaw = 0, pitch = 0, zoom = 1, spin = false, targetYaw = 0, targetPitch = 0;
+const VIEWS = { front: [0, 0], top: [0, -Math.PI / 2], side: [Math.PI / 2, 0] };
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+let groupAct = {};
+
+async function loadAtlas() {
+  try { atlas = await api("/api/atlas"); }
+  catch { $("#mapInfo").textContent = "atlas indisponível"; return; }
+  N = atlas.x.length;
+  X = Float32Array.from(atlas.x); Y = Float32Array.from(atlas.y); Z = Float32Array.from(atlas.z);
+  R = Uint8Array.from(atlas.r); act = new Float32Array(N);
+  regRGB = atlas.regions.map(r => hex(r.color));
+  $("#mapInfo").textContent = `${N.toLocaleString("pt-BR")} de ${atlas.n_total.toLocaleString("pt-BR")} neurônios · arraste para girar · role para zoom`;
+  const lg = $("#legend"); lg.innerHTML = "";
+  atlas.regions.forEach((r, i) => {
+    const d = el("div", { class: "lg", title: r.what }, el("i"), el("span", { text: r.name }), el("b", { id: "lg" + i, text: "—" }));
+    d.querySelector("i").style.background = r.color;
+    d.onmouseenter = () => hoverReg = i; d.onmouseleave = () => hoverReg = -1;
+    lg.append(d);
+  });
+  buildRegionBars();
+}
+
+function setView(v) {
+  document.querySelectorAll("#viewSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+  spin = v === "spin";
+  if (!spin) [targetYaw, targetPitch] = VIEWS[v];
+}
+document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => setView(b.dataset.v));
+$("#labelsBtn").onclick = e => { showLabels = !showLabels; e.target.setAttribute("aria-pressed", showLabels); };
+let drag = null;
+cv.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY, targetYaw, targetPitch]; cv.setPointerCapture(e.pointerId); setView("front"); document.querySelectorAll("#viewSeg button").forEach(b => b.setAttribute("aria-pressed", false)); });
+cv.addEventListener("pointermove", e => {
+  if (drag) { targetYaw = drag[2] + (e.clientX - drag[0]) * 0.01; targetPitch = Math.max(-1.55, Math.min(1.55, drag[3] + (e.clientY - drag[1]) * 0.01)); }
+  else hoverAt(e);
+});
+cv.addEventListener("pointerup", () => drag = null);
+cv.addEventListener("pointerleave", () => { $("#tip").style.display = "none"; });
+cv.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.max(0.6, Math.min(3, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); }, { passive: false });
+
+let W = 0, H = 0, DPR = 1, img = null;
+function resizeAll() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  for (const c of document.querySelectorAll("canvas.chart")) if (c.clientWidth) { c.width = Math.round(c.clientWidth * DPR); c.height = Math.round(c.clientHeight * DPR); }
+  if (cv.clientWidth) {   // aba escondida: mantém o tamanho anterior
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    img = ctx.createImageData(cv.width, cv.height);
+  }
+  drawTimeline(); drawCurve();
+}
+window.addEventListener("resize", resizeAll);
+
+function project(x, y, z, cy, sy, cp, sp, s, cx0, cy0) {
+  const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+  const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+  const p = 3.2 / (3.2 + z2);
+  return [cx0 + x1 * s * p, cy0 + y1 * s * p, z2];
+}
+
+function hoverAt(e) {
+  if (!atlas) return;
+  const rect = cv.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const s = Math.min(W, H * 1.9) * 0.56 * zoom, cx0 = W / 2, cy0 = H / 2 + 10;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  let best = -1, bd = 14 * 14;
+  for (let i = 0; i < N; i += 2) {
+    const [px, py] = project(X[i], Y[i], Z[i], cy, sy, cp, sp, s, cx0, cy0);
+    const d = (px - mx) ** 2 + (py - my) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  const tip = $("#tip");
+  if (best < 0) { tip.style.display = "none"; hoverReg = -1; return; }
+  const r = atlas.regions[R[best]];
+  tip.innerHTML = `<b style="color:${r.color}">${r.name}</b><br><span style="color:var(--mut)">${r.what}</span><br>neurópilos: ${r.neuropils.join(", ")}<br>${r.count.toLocaleString("pt-BR")} neurônios`;
+  tip.style.display = "block"; tip.style.left = Math.min(W - 270, mx + 14) + "px"; tip.style.top = (my + 14) + "px";
+}
+
+function drawBrain() {
+  requestAnimationFrame(drawBrain);
+  if (!W || !img || !cv.clientWidth) return;
+  if (spin && !drag) targetYaw += 0.004;
+  yaw += (targetYaw - yaw) * 0.12; pitch += (targetPitch - pitch) * 0.12;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!atlas) return;
+  const s = Math.min(W, H * 1.9) * 0.56 * zoom * DPR, cx0 = cv.width / 2, cy0 = cv.height / 2 + 10 * DPR;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  // camada base: pixels (rápido), cor da região, apagado
+  const buf = new Uint32Array(img.data.buffer); buf.fill(0xff140e0b);
+  const cw = cv.width, ch = cv.height, hot = [];
+  for (let i = 0; i < N; i++) {
+    const [px, py, pz] = project(X[i], Y[i], Z[i], cy, sy, cp, sp, s, cx0, cy0);
+    const xi = px | 0, yi = py | 0;
+    if (xi < 1 || yi < 1 || xi >= cw - 1 || yi >= ch - 1) continue;
+    const c = regRGB[R[i]], dimmed = hoverReg >= 0 && R[i] !== hoverReg;
+    const k = (dimmed ? 0.12 : 0.42) * (1 - pz * 0.35);
+    const v = (255 << 24) | ((c[2] * k + 14) << 16) | ((c[1] * k + 14) << 8) | (c[0] * k + 11);
+    buf[yi * cw + xi] = v; if (DPR > 1.4) buf[yi * cw + xi + 1] = v;
+    if (act[i] > 0.04) hot.push(i, px, py);
+  }
+  ctx.putImageData(img, 0, 0);
+  // camada ativa: brilho aditivo
+  ctx.globalCompositeOperation = "lighter";
+  for (let j = 0; j < hot.length; j += 3) {
+    const i = hot[j], a = act[i], c = regRGB[R[i]];
+    if (hoverReg >= 0 && R[i] !== hoverReg) continue;
+    const rad = (1.2 + a * 3.2) * DPR;
+    ctx.fillStyle = `rgba(${c[0] * 0.6 + 100 | 0},${c[1] * 0.6 + 100 | 0},${c[2] * 0.6 + 100 | 0},${Math.min(1, 0.25 + a)})`;
+    ctx.fillRect(hot[j + 1] - rad / 2, hot[j + 2] - rad / 2, rad, rad);
+    if (a > 0.45) { ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${0.10 * a})`; ctx.beginPath(); ctx.arc(hot[j + 1], hot[j + 2], rad * 3, 0, 6.283); ctx.fill(); }
+  }
+  ctx.globalCompositeOperation = "source-over";
+  // marcadores: grupos do caminho do sinal (pulsam quando ativos)
+  if (atlas.groups) {
+    ctx.font = `${11 * DPR}px Segoe UI, sans-serif`;
+    const ranked = atlas.pipeline.map(p => [p, Math.min(1, (groupAct[p.group] || 0) / p.ref)]).sort((a, b) => b[1] - a[1]);
+    const labelled = new Set(ranked.slice(0, 4).filter(x => x[1] > 0.12).map(x => x[0].group));
+    for (const [p, lvl] of ranked) {
+      const g = atlas.groups[p.group]; if (!g) continue;
+      if (lvl < 0.12 && !(showLabels && p.stage === "motor" && lvl > 0.02)) continue;
+      const [px, py] = project(g.center[0], g.center[1], g.center[2], cy, sy, cp, sp, s, cx0, cy0);
+      const rr = (7 + 10 * lvl) * DPR;
+      ctx.strokeStyle = p.stage === "motor" ? `rgba(255,191,87,${0.35 + lvl * 0.65})` : p.stage === "learn" ? `rgba(255,109,122,${0.35 + lvl * 0.65})` : `rgba(92,210,255,${0.35 + lvl * 0.65})`;
+      ctx.lineWidth = 1.5 * DPR; ctx.beginPath(); ctx.arc(px, py, rr, 0, 6.283); ctx.stroke();
+      if (labelled.has(p.group)) { ctx.fillStyle = "rgba(231,234,240,.92)"; ctx.fillText(p.label.split(" (")[0], px + rr + 4 * DPR, py + 4 * DPR); }
+    }
+  }
+  if (showLabels) {
+    ctx.font = `600 ${11 * DPR}px Segoe UI, sans-serif`; ctx.textAlign = "center";
+    atlas.regions.forEach((r, i) => {
+      if (r.key === "OL") { // lobos ópticos: rótulo em cada lado
+        for (const sx of [-0.62, 0.62]) { const [px, py] = project(sx, r.center[1], r.center[2], cy, sy, cp, sp, s, cx0, cy0); ctx.fillStyle = "rgba(139,148,167,.8)"; ctx.fillText(r.name, px, py); }
+        return;
+      }
+      if (hoverReg >= 0 && hoverReg !== i) return;
+      if (!["AL", "MB", "CX", "GNG", "LH", "SNP"].includes(r.key) && hoverReg !== i) return;
+      const c = r.label || r.center;
+      const [px, py] = project(c[0], c[1], c[2], cy, sy, cp, sp, s, cx0, cy0);
+      ctx.fillStyle = r.color; ctx.fillText(r.name, px, py - 8 * DPR);
+    });
+    ctx.textAlign = "left";
+  }
+}
+
+/* ---------- barras ---------- */
+function barsInto(box, rows) {
+  // rows: [{id, name, val, frac, win, color}]
+  if (box.childElementCount !== rows.length * 3) {
+    box.innerHTML = "";
+    rows.forEach(r => { box.append(el("span", { class: "n", text: r.name, title: r.title || r.name }), el("div", { class: "bar", id: "b_" + r.id }, el("i")), el("span", { class: "v", id: "v_" + r.id })); });
+  }
+  rows.forEach((r, k) => {
+    const b = document.getElementById("b_" + r.id), v = document.getElementById("v_" + r.id);
+    const n = box.children[k * 3]; if (n.textContent !== r.name) { n.textContent = r.name; n.title = r.title || r.name; }
+    b.firstChild.style.width = Math.round(Math.max(0, Math.min(1, r.frac)) * 100) + "%";
+    if (r.color) b.firstChild.style.background = r.color;
+    b.classList.toggle("win", !!r.win);
+    v.textContent = r.val;
+  });
+}
+function buildRegionBars() {
+  if (!atlas) return;
+  barsInto($("#regBars"), atlas.regions.map((r, i) => ({ id: "reg" + i, name: r.name, title: r.what, val: "—", frac: 0, color: r.color })));
+}
+
+/* ---------- linha do tempo ---------- */
+let history = [];
+function drawTimeline() {
+  const c = $("#timeline"); if (!c.width) return;
+  const g = c.getContext("2d"), w = c.width, h = c.height, pad = 22 * DPR;
+  g.clearRect(0, 0, w, h);
+  if (!history.length || !atlas) { g.fillStyle = "#5d6578"; g.font = `${12 * DPR}px Segoe UI`; g.fillText("aguardando o cérebro…", 10 * DPR, 22 * DPR); return; }
+  const n = history.length, dx = (w - 8) / Math.max(1, 89), hh = h - pad - 4 * DPR;
+  // áreas empilhadas por região (fração do total)
+  const nr = atlas.regions.length;
+  const tot = history.map(p => (p.r || []).reduce((a, b) => a + b, 0) || 1e-9);
+  let maxA = Math.max(...history.map(p => p.a)) || 1e-9;
+  let base = new Float32Array(n);
+  for (let k = 0; k < nr; k++) {
+    g.beginPath();
+    for (let i = 0; i < n; i++) { const x = 4 + i * dx, y0 = hh - base[i] * hh; i ? g.lineTo(x, y0) : g.moveTo(x, y0); }
+    const top = new Float32Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      const p = history[i], frac = p.r ? p.r[k] / tot[i] : 0, scale = p.a / maxA;
+      top[i] = base[i] + frac * scale; g.lineTo(4 + i * dx, hh - top[i] * hh);
+    }
+    g.closePath(); g.fillStyle = atlas.regions[k].color + "cc"; g.fill(); base = top;
+  }
+  // faixa de comportamento
+  const BC = { idle: "#2a3142", escape: "#ff6d7a", feed: "#5fd59a", reject: "#c46fd6", groom: "#ffbf57", fly: "#5cd2ff", attracted: "#5fd59a", averse: "#ff6d7a", turn_l: "#9b8cff", turn_r: "#9b8cff", walk: "#8fb5d9", orient: "#3fc1a5" };
+  for (let i = 0; i < n; i++) { g.fillStyle = BC[history[i].b] || "#2a3142"; g.fillRect(4 + i * dx, h - 12 * DPR, Math.ceil(dx), 8 * DPR); }
+  g.fillStyle = "#8b94a7"; g.font = `${10.5 * DPR}px Segoe UI`;
+  let last = "", lastX = -1e9;
+  for (let i = 0; i < n; i++) {
+    const b = history[i].b, x = 4 + i * dx + 2;
+    if (b !== last && b !== "idle" && x - lastX > 70 * DPR) { g.fillText(BEH[b] || b, x, h - 15 * DPR); lastX = x; }
+    last = b;
+  }
+}
+
+/* ---------- loop ao vivo ---------- */
+let lastCmd = {}, failN = 0, lastState = null;
+const LABEL = { sugar: "deu açúcar", bitter: "jogou limão", looming_l: "assustou pela esquerda", looming_r: "assustou pela direita", touch: "fez carinho" };
+async function poll() {
+  try {
+    const s = await api("/api/state");
+    failN = 0;
+    lastState = s;
+    $("#dBrain").className = "dot ok";
+    $("#pBrain").textContent = s.replay ? "reflexo gravado" : s.load == null ? "rodando" : s.load <= 1 ? "tempo real" : `${s.load.toFixed(1)}× o tempo real`;
+    const w = s.warudo || {};
+    $("#dAv").className = "dot " + (w.connected ? "ok" : w.state === "ausente" || w.state === "desligado" ? "" : "warn");
+    $("#pAv").textContent = w.connected ? (w.character || "conectado") : ({ configurando: "abrindo…", ausente: "não instalado", reiniciar: "reinicie o Warudo", problema: "problema", desligado: "desligado" }[w.state] || "esperando");
+    $("#pAv").parentElement.title = w.detail || "";
+    const ch = s.chat || {};
+    $("#dChat").className = "dot " + (ch.twitch_connected ? "ok" : "");
+    $("#pChat").textContent = ch.twitch_connected ? "#" + ch.twitch_channel : ((s.queue || {}).waiting || []).length ? `${s.queue.waiting.length} na fila` : "Streamer.bot / painel";
+    $("#nExpr").textContent = w.connected ? (w.expression || "rosto padrão") : "—";
+    $("#nMode").textContent = s.replay ? "reflexo gravado" : (s.current ? "cérebro ao vivo" : "");
+    $("#nMode").className = "badge " + (s.replay ? "rec" : s.current ? "live" : "");
+    $("#nNow").textContent = s.current ? `${s.current.source === "panel" ? "Você" : "@" + s.current.user} ${s.current.label} → ${s.feeling}` : `a mosca está ${s.feeling}`;
+    $("#nCap").style.display = s.caption ? "block" : "none"; $("#nCap").textContent = s.caption || "";
+    const dm = s.demo || {}; $("#bDemo").textContent = dm.running ? `■ Parar demo (${dm.step}/10)` : "▶ Demonstração";
+    renderLive(s);
+    const c = s.command || {}; lastCmd = c;
+    $("#pBeh").textContent = BEH[s.behavior] || s.behavior;
+    $("#nBeh").textContent = BEH[s.behavior] || s.behavior;
+    $("#nEmo").textContent = EMO[c.emotion] || c.emotion || "—";
+    $("#nGes").textContent = GES[c.gesture] || c.gesture || "—";
+    $("#nWing").textContent = `${fmt(c.wing_beat_intensity, 2)} · ${fmt(c.energy, 2)}`;
+    $("#nVal").textContent = s.valence == null ? "—" : (s.valence > 0 ? "+" : "") + s.valence.toFixed(2);
+    document.querySelectorAll(".sbtn").forEach(b => b.classList.toggle("on", !!(s.current && s.current.label && s.current.source === "panel" && b.dataset.s && s.current.label === LABEL[b.dataset.s])));
+    // decoder
+    const sc = Object.entries(s.scores || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const top = sc.length ? sc[0][0] : "";
+    barsInto($("#scores"), (sc.length ? sc : [["idle", 0]]).map(([k, v], i) => ({ id: "sc" + i, name: BEH[k] || k, val: v.toFixed(2), frac: Math.min(1, v > 1 ? v - 1 : v), win: k === top && v >= 0.15 })));
+    // pipeline
+    groupAct = s.groups || {};
+    if (atlas && atlas.pipeline) for (const [st, box] of [["sense", "#pSense"], ["learn", "#pLearn"], ["motor", "#pMotor"]])
+      barsInto($(box), atlas.pipeline.filter(p => p.stage === st).map(p => ({ id: "g_" + p.group, name: p.label, val: fmt(groupAct[p.group], 1) + " Hz", frac: (groupAct[p.group] || 0) / p.ref,
+        color: st === "motor" ? "#ffbf57" : st === "learn" ? "#ff6d7a" : "#5cd2ff" })));
+    // regiões
+    if (atlas && s.regions) {
+      const mx = Math.max(...s.regions, 0.5);
+      atlas.regions.forEach((r, i) => { const t = document.getElementById("lg" + i); if (t) t.textContent = s.regions[i].toFixed(2); });
+      barsInto($("#regBars"), atlas.regions.map((r, i) => ({ id: "reg" + i, name: r.name, title: r.what, val: s.regions[i].toFixed(2), frac: s.regions[i] / mx, color: r.color })));
+    }
+    // neurônios
+    if (s.sample && act) {
+      const raw = atob(s.sample);
+      if (raw.length === N) for (let i = 0; i < N; i++) { const v = raw.charCodeAt(i) / 255; act[i] = Math.max(act[i] * 0.55, v); }
+    }
+    history = s.history || []; drawTimeline();
+    $("#tlInfo").textContent = s.sim_ms ? `${(s.sim_ms / 1000).toFixed(1)} s simulados` : "";
+    if (s.job) showJob(s.job);
+  } catch (e) {
+    if (++failN > 2) { $("#dBrain").className = "dot bad"; $("#pBrain").textContent = "offline"; }
+  }
+  setTimeout(poll, 350);
+}
+// decaimento visual entre amostras
+setInterval(() => { if (act) for (let i = 0; i < act.length; i++) act[i] *= 0.9; }, 100);
+
+/* =================== TREINO =================== */
+let target = "attracted", curve = [], memCache = {};
+document.querySelectorAll("#target button").forEach(b => b.onclick = () => { target = b.dataset.t; document.querySelectorAll("#target button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+$("#bTrain").onclick = async () => {
+  const ev = $("#ev").value.trim(); if (!ev) return;
+  curve = (memCache[ev] && memCache[ev].curve || []).map(p => ({ trial: p.t, valence: p.v, k: p.k }));
+  try { await api("/api/train", { event: ev, target, n_trials: +$("#trials").value, us_hz: +$("#usHz").value }); toast(`Treinando “${ev}” numa cópia do cérebro — o avatar segue ao vivo`); }
+  catch (e) { toast("Erro: " + e.message, "bad"); }
+};
+$("#bExt").onclick = async () => {
+  const ev = $("#ev").value.trim();
+  try { await api("/api/train/extinguish", { event: ev, n_trials: +$("#trials").value }); toast(`Extinção de “${ev}”…`); }
+  catch (e) { toast("Erro: " + e.message, "bad"); }
+};
+$("#bProbe").onclick = () => present($("#ev").value.trim());
+$("#bForget").onclick = () => forget($("#ev").value.trim());
+async function forget(ev) {
+  if (!confirmForget(ev)) return;
+  try { await api("/api/train/forget", { event: ev }); toast(`“${ev}” esquecido`, "ok"); loadMemory(); }
+  catch (e) { toast("Erro: " + e.message, "bad"); }
+}
+function confirmForget(ev) { const b = $("#bForget"); if (b.dataset.arm === ev) { b.dataset.arm = ""; b.textContent = "Esquecer"; return true; } b.dataset.arm = ev; b.textContent = "Confirmar?"; setTimeout(() => { b.dataset.arm = ""; b.textContent = "Esquecer"; }, 3000); return false; }
+$("#bEval").onclick = async () => {
+  try { await api("/api/train/evaluate", { n_tests: 3 }); $("#evalOut").textContent = "avaliando (cada pista é testada 3× + controle neutro)…"; }
+  catch (e) { toast("Erro: " + e.message, "bad"); }
+};
+
+let lastJobKey = "";
+function showJob(j) {
+  if (!j || !j.kind) return;
+  const key = j.started + ":" + (j.curve ? j.curve.length : 0) + ":" + j.running;
+  if (key === lastJobKey) return; lastJobKey = key;
+  const p = $("#prog i");
+  const done = j.curve ? j.curve.length : 0;
+  p.style.width = (j.running ? (j.n ? Math.min(100, 100 * done / j.n) : 50) : 100) + "%";
+  const what = { train: "Treino", extinction: "Extinção", evaluate: "Avaliação" }[j.kind] || j.kind;
+  if (j.running) $("#jobMsg").textContent = `${what} de “${j.event || "memória"}” — ensaio ${done}/${j.n || "?"}…`;
+  else if (j.error) $("#jobMsg").textContent = `${what}: erro — ${j.error}`;
+  else $("#jobMsg").textContent = `${what} concluído.`;
+  $("#bTrain").disabled = $("#bExt").disabled = $("#bEval").disabled = !!j.running;
+  if (j.kind !== "evaluate" && j.curve && j.curve.length) {
+    const prev = (memCache[j.event] && memCache[j.event].curve || []).filter(p => p.t < j.curve[0].trial).map(p => ({ trial: p.t, valence: p.v, k: p.k }));
+    curve = prev.concat(j.curve.map(c => ({ ...c, k: j.kind })));
+    const lc = j.curve[j.curve.length - 1];
+    $("#kVal").textContent = (lc.valence > 0 ? "+" : "") + lc.valence.toFixed(2);
+    $("#kAv").textContent = fmt(lc.mbon_avoid, 1); $("#kAp").textContent = fmt(lc.mbon_approach, 1);
+    $("#curveInfo").textContent = `“${j.event}”`;
+    drawCurve();
+  }
+  if (j.kind === "evaluate" && !j.running && j.result) {
+    const r = j.result;
+    $("#evalOut").innerHTML = `Acerto <b>${(r.accuracy * 100).toFixed(0)}%</b> (${r.hits}/${r.total}) · acaso 33% · p = ${r.p_value.toExponential(1)}`;
+  }
+  if (!j.running) loadMemory();
+}
+
+function drawCurve() {
+  const c = $("#curve"); if (!c.width) return;
+  const g = c.getContext("2d"), w = c.width, h = c.height, L = 34 * DPR, B = 22 * DPR, T = 10 * DPR;
+  g.clearRect(0, 0, w, h);
+  const y = v => T + (1 - (v + 1) / 2) * (h - T - B);
+  g.strokeStyle = "#232a37"; g.lineWidth = 1; g.font = `${10.5 * DPR}px Segoe UI`; g.fillStyle = "#8b94a7";
+  for (const v of [-1, -0.25, 0, 0.25, 1]) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w - 6, y(v)); g.setLineDash(Math.abs(v) === 0.25 ? [4, 4] : []); g.stroke(); g.fillText((v > 0 ? "+" : "") + v, 4, y(v) + 4); }
+  g.setLineDash([]);
+  g.fillStyle = "rgba(95,213,154,.06)"; g.fillRect(L, y(1), w - L - 6, y(0.25) - y(1));
+  g.fillStyle = "rgba(255,109,122,.06)"; g.fillRect(L, y(-0.25), w - L - 6, y(-1) - y(-0.25));
+  g.fillStyle = "#5d6578"; g.fillText("gosta", w - 44 * DPR, y(0.85)); g.fillText("evita", w - 44 * DPR, y(-0.75));
+  if (!curve.length) { g.fillStyle = "#5d6578"; g.font = `${12 * DPR}px Segoe UI`; g.fillText("treine um evento para ver a curva", L + 10, h / 2); return; }
+  const n = curve.length, x = i => L + (n === 1 ? (w - L) / 2 : i * (w - L - 16) / (n - 1));
+  g.lineWidth = 2.2 * DPR; g.beginPath();
+  curve.forEach((p, i) => i ? g.lineTo(x(i), y(p.valence)) : g.moveTo(x(i), y(p.valence)));
+  const grad = g.createLinearGradient(L, 0, w, 0); grad.addColorStop(0, "#5cd2ff"); grad.addColorStop(1, "#9b8cff");
+  g.strokeStyle = grad; g.stroke();
+  curve.forEach((p, i) => { g.fillStyle = p.k === "extinction" ? "#ffbf57" : p.valence >= 0 ? "#5fd59a" : "#ff6d7a"; g.beginPath(); g.arc(x(i), y(p.valence), 3.4 * DPR, 0, 6.283); g.fill(); });
+  g.fillStyle = "#8b94a7"; g.fillText("ensaio", w / 2, h - 5 * DPR);
+}
+
+async function loadMemory() {
+  try {
+    const m = await api("/api/memory"); memCache = m.memory || {};
+    const tb = $("#memBody"); tb.innerHTML = "";
+    const evs = Object.keys(memCache);
+    if (!evs.length) { tb.append(el("tr", {}, el("td", { colspan: 5, class: "empty", text: "A mosca ainda não aprendeu nada. Treine um evento ao lado." }))); return; }
+    evs.forEach(ev => {
+      const r = memCache[ev], v = r.valence ?? 0;
+      const bar = el("div", { class: "val" }, el("i")); const i = bar.firstChild;
+      i.style.left = v >= 0 ? "50%" : (50 + v * 50) + "%"; i.style.width = Math.abs(v) * 50 + "%"; i.style.background = v >= 0 ? "var(--pos)" : "var(--neg)";
+      const tag = el("span", { class: "tag " + (r.target === "attracted" ? "a" : r.target === "averse" ? "v" : ""), text: r.target === "attracted" ? "gostar" : r.target === "averse" ? "evitar" : "—" });
+      const pick = el("button", { class: "btn ghost", text: "selecionar" }); pick.onclick = () => { $("#ev").value = ev; curve = (r.curve || []).map(p => ({ trial: p.t, valence: p.v, k: p.k })); $("#curveInfo").textContent = `“${ev}”`; drawCurve(); };
+      const show = el("button", { class: "btn ghost", text: "apresentar" }); show.onclick = () => present(ev);
+      tb.append(el("tr", {}, el("td", {}, el("b", { text: ev })), el("td", {}, tag),
+        el("td", {}, el("div", { class: "row" }, bar, el("span", { style: "font-family:var(--mono);font-size:12px", text: (v > 0 ? "+" : "") + v.toFixed(2) }))),
+        el("td", { text: r.trials ?? "—" }), el("td", {}, el("div", { class: "row" }, pick, show))));
+    });
+  } catch {}
+}
+
+/* =================== PERSONAGEM =================== */
+let av = null;
+async function loadAvatar(full) {
+  try {
+    av = await api("/api/avatar");
+    if (!full) return;
+    const names = av.expression_names || [];
+    const cloth = n => /^(no|hide|show|toggle)[A-Z_ ]/i.test(n);
+    $("#avInfo").innerHTML = "";
+    [["Warudo", av.connected ? "conectado (Brain Link)" : "desconectado"], ["Personagem", av.character || "—"], ["Perfil", av.profile],
+     ["Expressões", names.length], ["Humanoide", av.humanoid == null ? "—" : av.humanoid ? "sim" : "não"],
+     ["Última aplicada", (av.last_applied && av.last_applied.expression) || "rosto padrão"]]
+      .forEach(([k, v]) => $("#avInfo").append(el("span", { style: "color:var(--mut)", text: k }), el("span", { text: String(v) })));
+    $("#autoTag").textContent = av.auto ? "automático" : "manual"; $("#autoTag").className = "tag " + (av.auto ? "" : "a");
+    const used = new Set(Object.values(av.emotions || {}).map(l => l[0]).filter(Boolean));
+    const chips = $("#exprChips"); chips.innerHTML = "";
+    if (!names.length) chips.append(el("div", { class: "empty", text: "Sem expressões (Warudo desconectado?)" }));
+    names.forEach(n => { const c = el("span", { class: "chip" + (used.has(n) ? " used" : "") + (cloth(n) ? " cloth" : ""), text: n, title: cloth(n) ? "roupa/acessório — não é emoção" : "ver no Warudo" }); if (!cloth(n)) c.onclick = () => preview(n); chips.append(c); });
+    const tb = $("#calBody"); tb.innerHTML = "";
+    Object.keys(EMO).forEach(emo => {
+      const sel = el("select", { "aria-label": EMO[emo] });
+      sel.append(el("option", { value: "", text: "(rosto padrão)" }));
+      names.filter(n => !cloth(n)).forEach(n => sel.append(el("option", { value: n, text: n })));
+      sel.value = ((av.emotions || {})[emo] || [])[0] || "";
+      sel.onchange = async () => { try { await api("/api/avatar/profile", { emotion: emo, expressions: sel.value ? [sel.value] : [] }); toast(`${EMO[emo]} → ${sel.value || "rosto padrão"}`, "ok"); preview(sel.value); loadAvatar(true); } catch (e) { toast("Erro: " + e.message, "bad"); } };
+      const b = el("button", { class: "btn ghost", text: "Ver" }); b.onclick = () => preview(sel.value);
+      tb.append(el("tr", {}, el("td", { text: EMO[emo] }), el("td", {}, sel), el("td", { style: "width:60px" }, b)));
+    });
+  } catch (e) {
+    if (full) $("#avInfo").innerHTML = '<span class="empty">Warudo desligado nesta execução</span>';
+  }
+}
+async function preview(name) { try { await api("/api/avatar/preview", { name: name || "", seconds: 3 }); } catch (e) { toast("Erro: " + e.message, "bad"); } }
+$("#bNeutral").onclick = () => preview("");
+
+/* =================== LIVE =================== */
+const base = location.origin;
+$("#ovUrl").textContent = base + "/overlay"; $("#ovOpen").href = base + "/overlay";
+const SB = [
+  ["Pontos do canal", "/api/chat?user=%user%&type=reward&name=%rewardName%"],
+  ["Bits / Super Chat", "/api/chat?user=%user%&type=bits&amount=%bits%"],
+  ["Comando do chat", "/api/chat?user=%user%&type=command&text=%rawInput%"],
+  ["Enquete (treina)", "/api/chat?type=poll&name=!brocolis&choice=gostar"],
+  ["Raid", "/api/chat?user=%user%&type=raid"],
+];
+SB.forEach(([t, u], i) => $("#sbUrls").append(el("div", { class: "hint", style: "margin:8px 0 0", text: t }),
+  el("div", { class: "url" }, el("code", { id: "sb" + i, text: base + u }), el("button", { class: "btn", "data-copy": "sb" + i, text: "Copiar" }))));
+document.addEventListener("click", async e => {
+  const id = e.target.dataset && e.target.dataset.copy; if (!id) return;
+  try { await navigator.clipboard.writeText($("#" + id).textContent); toast("Copiado", "ok"); } catch { toast("Selecione e copie (Ctrl+C)"); }
+});
+let liveSynced = false;
+async function setLive(patch) {
+  try { const r = await api("/api/config", patch); if (lastState) lastState.live = r.config.live; toast("Salvo", "ok"); }
+  catch (e) { toast("Erro: " + e.message, "bad"); }
+}
+document.querySelectorAll("[data-live]").forEach(i => i.onchange = () => setLive({ live: { [i.dataset.live]: i.checked } }));
+bindOut("cool", v => v + " s"); bindOut("perMin", v => v);
+$("#cool").onchange = () => setLive({ live: { cooldown_user_s: +$("#cool").value } });
+$("#perMin").onchange = () => setLive({ live: { max_per_min: +$("#perMin").value } });
+$("#bTw").onclick = () => setLive({ chat: { twitch_channel: $("#twCh").value.trim().replace(/^#/, "").toLowerCase() } });
+$("#bClear").onclick = async () => { const r = await api("/api/queue/clear", {}); toast(`${r.removed} removidos`); };
+$("#bDemo").onclick = async () => {
+  const on = lastState && lastState.demo && lastState.demo.running;
+  try { await api(on ? "/api/demo/stop" : "/api/demo/start", {}); toast(on ? "Demo parada" : "Demo começando — abra o overlay no OBS para gravar", "ok"); } catch (e) { toast("Erro: " + e.message, "bad"); }
+};
+function qItem(it, run) {
+  const d = el("div", { class: "qi" + (run ? " run" : it.status === "approval" ? " wait" : "") },
+    el("span", { class: "who", text: it.source === "panel" ? "painel" : "@" + it.user }), el("b", { text: it.label }),
+    el("span", { class: "st", text: run ? "acontecendo" : it.status === "approval" ? "esperando aprovação" : it.source }));
+  if (!run) {
+    if (it.status === "approval") { const ok = el("button", { class: "btn pos", text: "Aprovar" }); ok.onclick = () => api("/api/queue/approve", { id: it.id }); d.append(ok); }
+    const no = el("button", { class: "btn ghost", text: "Pular" }); no.onclick = () => api("/api/queue/skip", { id: it.id }); d.append(no);
+  }
+  return d;
+}
+let lastQ = "";
+function renderLive(s) {
+  const q = s.queue || {}, lv = s.live || {};
+  const key = JSON.stringify([q.running, q.waiting, (q.done || []).slice(0, 5)]);
+  if (key !== lastQ) {
+    lastQ = key;
+    $("#qRun").innerHTML = ""; if (q.running) $("#qRun").append(qItem(q.running, true));
+    const w = $("#qWait"); w.innerHTML = "";
+    (q.waiting || []).forEach(it => w.append(qItem(it, false)));
+    if (!(q.waiting || []).length && !q.running) w.append(el("div", { class: "empty", text: "Fila vazia. O que o chat pedir aparece aqui." }));
+    $("#qDone").textContent = (q.done || []).slice(0, 6).map(d => `${d.source === "panel" ? "painel" : "@" + d.user} ${d.label}`).join(" · ") || "—";
+  }
+  if (!liveSynced && s.live) {
+    liveSynced = true;
+    document.querySelectorAll("[data-live]").forEach(i => i.checked = !!lv[i.dataset.live]);
+    $("#cool").value = lv.cooldown_user_s; $("#perMin").value = lv.max_per_min; $("#cool").oninput(); $("#perMin").oninput();
+    $("#twCh").value = (s.chat || {}).twitch_channel || "";
+  }
+  const r = s.reflexes || {};
+  $("#recBar").style.width = (r.total ? 100 * r.done / r.total : 0) + "%";
+  $("#recMsg").textContent = r.total ? (r.done >= r.total ? `Reflexos gravados: ${r.done}/${r.total} — reações instantâneas.` : `Gravando reflexos em segundo plano: ${r.done}/${r.total} (até lá o cérebro calcula ao vivo).`) : "";
+}
+async function loadPresets() {
+  try {
+    const r = await api("/api/presets"); const box = $("#psList"); box.innerHTML = "";
+    if (!r.presets.length) box.append(el("div", { class: "empty", text: "Nenhum preset salvo ainda." }));
+    r.presets.forEach(p => {
+      const ld = el("button", { class: "btn", text: "Carregar" });
+      ld.onclick = async () => { try { const x = await api("/api/presets/load", { name: p.name }); toast(`Preset ${x.name} carregado (${x.events.length} memórias)`, "ok"); loadMemory(); } catch (e) { toast("Erro: " + e.message, "bad"); } };
+      box.append(el("div", { class: "qi" }, el("b", { text: p.name }), el("span", { class: "st", text: `${(p.events || []).join(", ") || "sem memórias"} · ${p.saved || ""}` }), ld));
+    });
+  } catch {}
+}
+$("#bPsSave").onclick = async () => {
+  const n = $("#psName").value.trim(); if (!n) { toast("Dê um nome ao preset"); return; }
+  try { await api("/api/presets/save", { name: n }); toast("Preset salvo", "ok"); loadPresets(); } catch (e) { toast("Erro: " + e.message, "bad"); }
+};
+async function loadSession() {
+  try {
+    const r = await api("/api/session");
+    $("#sAct").textContent = r.actions; $("#sLearn").textContent = (r.learned || []).length; $("#sDur").textContent = Math.round(r.duration_s / 60) + " min";
+    $("#sMd").textContent = r.markdown;
+  } catch {}
+}
+$("#bSess").onclick = async () => { try { const r = await api("/api/session/save", {}); toast("Salvo em " + r.file, "ok"); $("#sMd").textContent = r.markdown; } catch (e) { toast("Erro: " + e.message, "bad"); } };
+setInterval(() => { if ($("#v-stream").classList.contains("on")) loadSession(); }, 5000);
+
+/* ---------- início ---------- */
+resizeAll();
+loadAtlas().then(() => { resizeAll(); });
+requestAnimationFrame(drawBrain);
+poll(); loadMemory();
+try { const t = localStorage.getItem("fv.tab"); if (t) document.querySelector(`.tab[data-tab="${t}"]`)?.click(); } catch {}
+</script>
+</body>
+</html>
